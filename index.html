@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14101c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Movie Match</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍿</text></svg>">
+<style>
+  :root{
+    --bg:#14101c; --panel:#1f1a2b; --panel2:#2a2339; --text:#f6f1ff; --muted:#a99fbe;
+    --like:#3ddc97; --nope:#ff5c7a; --accent:#ffb84d; --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overscroll-behavior:none}
+  body{display:flex;justify-content:center}
+  .app{width:100%;max-width:480px;height:100dvh;display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  input{font:inherit}
+  .hidden{display:none!important}
+
+  /* Welcome */
+  .welcome{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:18px}
+  .logo{font-size:44px;font-weight:800;letter-spacing:-1.5px;line-height:1}
+  .logo span{color:var(--accent)}
+  .tag{color:var(--muted);margin:-6px 0 12px;line-height:1.45}
+  .field{width:100%;padding:16px 18px;border-radius:16px;border:1px solid #3a3150;background:var(--panel);color:var(--text);font-size:17px;outline:none}
+  .field:focus{border-color:var(--accent)}
+  .btn{padding:16px;border-radius:16px;font-weight:700;font-size:17px;background:var(--accent);color:#1a1205;width:100%}
+  .btn.secondary{background:var(--panel2);color:var(--text)}
+  .btn:disabled{opacity:.5}
+  .or{color:var(--muted);text-align:center;font-size:14px}
+  .row{display:flex;gap:10px}
+  .row .field{text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700}
+  .row .btn{width:auto;padding:16px 22px}
+  .err{color:var(--nope);font-size:14px;min-height:18px}
+
+  /* Header */
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px 6px}
+  .brand{font-weight:800;font-size:22px;letter-spacing:-.5px}
+  .brand span{color:var(--accent)}
+  .roompill{display:flex;align-items:center;gap:8px;background:var(--panel);padding:8px 12px;border-radius:999px;font-size:13px;color:var(--muted)}
+  .roompill b{color:var(--text);letter-spacing:2px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#665c7a}
+  .dot.on{background:var(--like);box-shadow:0 0 8px var(--like)}
+  .banner{margin:6px 18px 0;padding:10px 14px;border-radius:14px;background:#2b2140;font-size:14px;color:#e5dcff;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .banner button{background:var(--accent);color:#1a1205;font-weight:700;padding:7px 12px;border-radius:10px;font-size:13px;white-space:nowrap}
+
+  /* Genres */
+  .genres{display:flex;gap:8px;overflow-x:auto;padding:12px 18px;scrollbar-width:none;flex-shrink:0}
+  .genres::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--panel);color:var(--muted);font-size:14px;font-weight:600;flex-shrink:0}
+  .chip.active{background:var(--text);color:var(--bg)}
+
+  /* Deck */
+  .view{flex:1;display:flex;flex-direction:column;min-height:0}
+  .deck{position:relative;flex:1;margin:4px 18px 0;min-height:0}
+  .card{position:absolute;inset:0;border-radius:var(--radius);overflow:hidden;background:var(--panel);
+    box-shadow:0 18px 40px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+  .card img{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
+  .card.behind{transform:scale(.95) translateY(12px);filter:brightness(.7)}
+  .shade{position:absolute;inset:auto 0 0 0;padding:70px 20px 20px;background:linear-gradient(transparent,rgba(10,6,18,.92) 45%)}
+  .title{font-size:26px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
+  .meta{display:flex;gap:10px;margin-top:6px;color:#d9d0ea;font-size:14px;align-items:center}
+  .star{color:var(--accent)}
+  .overview{margin-top:10px;font-size:14px;line-height:1.45;color:#e6def5;max-height:0;overflow:hidden;transition:max-height .3s ease}
+  .card.open .overview{max-height:260px;overflow:auto}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .stamp{position:absolute;top:28px;padding:6px 14px;border:4px solid;border-radius:12px;font-size:30px;font-weight:900;letter-spacing:2px;opacity:0;text-transform:uppercase}
+  .stamp.yes{left:22px;color:var(--like);border-color:var(--like);transform:rotate(-14deg)}
+  .stamp.no{right:22px;color:var(--nope);border-color:var(--nope);transform:rotate(14deg)}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:30px;gap:10px;border-radius:var(--radius);border:2px dashed #3a3150}
+  .empty .big{font-size:46px}
+
+  .actions{display:flex;justify-content:center;gap:28px;padding:16px 0 10px}
+  .round{width:68px;height:68px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:30px;box-shadow:0 8px 20px rgba(0,0,0,.35);transition:transform .12s}
+  .round:active{transform:scale(.9)}
+  .round.nope{color:var(--nope)} .round.like{color:var(--like)}
+
+  /* Tabs */
+  nav{display:flex;border-top:1px solid #2a2339;background:var(--bg)}
+  nav button{flex:1;padding:12px 0 14px;color:var(--muted);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+  nav button .i{font-size:22px}
+  nav button.active{color:var(--text)}
+  .badge{position:absolute;top:6px;left:calc(50% + 8px);background:var(--nope);color:#fff;font-size:11px;border-radius:999px;padding:1px 6px;min-width:18px}
+
+  /* Matches */
+  .matches{flex:1;overflow-y:auto;padding:6px 18px 18px}
+  .mhead{display:flex;align-items:center;justify-content:space-between;margin:8px 0 14px;gap:10px}
+  .mhead h2{margin:0;font-size:24px;letter-spacing:-.5px}
+  .pick{background:var(--accent);color:#1a1205;font-weight:800;padding:10px 14px;border-radius:12px;font-size:14px}
+  .toggle{color:var(--muted);font-size:13px;margin-bottom:12px;text-decoration:underline}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .mcard{background:var(--panel);border-radius:16px;overflow:hidden;position:relative}
+  .mcard img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+  .mcard .mt{padding:8px 10px 4px;font-weight:700;font-size:14px;line-height:1.2}
+  .mcard .my{padding:0 10px;color:var(--muted);font-size:12px}
+  .mcard .mb{display:flex;gap:6px;padding:8px 10px 10px}
+  .mcard .mb button,.mcard .mb a{flex:1;font-size:12px;padding:7px 0;border-radius:9px;background:var(--panel2);text-align:center;color:var(--text);text-decoration:none;font-weight:600}
+  .mcard.watched img{filter:grayscale(1) brightness(.5)}
+  .mcard.watched::after{content:"Watched";position:absolute;top:10px;left:10px;background:var(--like);color:#06281a;font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px}
+  .mempty{color:var(--muted);text-align:center;padding:50px 20px;line-height:1.5}
+
+  /* Overlay */
+  .overlay{position:fixed;inset:0;background:rgba(10,6,18,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50;padding:30px;text-align:center;animation:fade .25s}
+  .overlay h1{font-size:42px;margin:0 0 6px;font-weight:900;letter-spacing:-1px;background:linear-gradient(90deg,var(--accent),var(--nope));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .overlay p{color:var(--muted);margin:0 0 18px}
+  .overlay img{width:min(62vw,260px);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.6);animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+  .overlay .ot{font-size:22px;font-weight:800;margin:16px 0 20px}
+  .overlay .btn{max-width:280px}
+  @keyframes fade{from{opacity:0}}
+  @keyframes pop{from{transform:scale(.6)}}
+
+  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:60;max-width:90%;text-align:center;animation:fade .2s}
+  .spinner{width:34px;height:34px;border:3px solid #3a3150;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  footer{font-size:10px;color:#6f6585;text-align:center;padding:0 18px 6px}
+  .menu{position:absolute;top:56px;right:18px;background:var(--panel2);border-radius:14px;padding:6px;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .menu button{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:10px;font-size:15px}
+  .menu button:hover{background:#352c48}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- Welcome -->
+  <section class="welcome hidden" id="welcome">
+    <div class="logo">Movie<span>Match</span> 🍿</div>
+    <p class="tag">Swipe through films from the last ten years. When you both swipe right, it goes on your shared watch list.</p>
+    <input class="field" id="nameInput" placeholder="Your name" maxlength="30" autocomplete="given-name">
+    <button class="btn" id="createBtn">Start a new room</button>
+    <div class="or">or join your partner's room</div>
+    <div class="row">
+      <input class="field" id="codeInput" placeholder="CODE" maxlength="6" autocapitalize="characters" autocomplete="off">
+      <button class="btn secondary" id="joinBtn">Join</button>
+    </div>
+    <div class="err" id="welcomeErr"></div>
+  </section>
+
+  <!-- Main -->
+  <section class="view hidden" id="main" style="position:relative">
+    <header>
+      <div class="brand">Movie<span>Match</span></div>
+      <button class="roompill" id="roomPill"><span class="dot" id="partnerDot"></span><span id="partnerLabel">Room</span> <b id="roomCode">----</b></button>
+    </header>
+    <div class="menu hidden" id="menu">
+      <button id="shareBtn">📤 Share room code</button>
+      <button id="leaveBtn">🚪 Leave room</button>
+    </div>
+    <div class="banner hidden" id="waitBanner">
+      <span>Waiting for your partner. Send them code <b id="bannerCode"></b></span>
+      <button id="bannerShare">Share</button>
+    </div>
+
+    <!-- Swipe view -->
+    <div class="view" id="swipeView">
+      <div class="genres" id="genres"></div>
+      <div class="deck" id="deck"></div>
+      <div class="actions">
+        <button class="round nope" id="nopeBtn" aria-label="No">✕</button>
+        <button class="round like" id="likeBtn" aria-label="Yes">♥</button>
+      </div>
+    </div>
+
+    <!-- Matches view -->
+    <div class="view hidden" id="matchView">
+      <div class="matches">
+        <div class="mhead">
+          <h2>Your matches</h2>
+          <button class="pick" id="pickBtn">🎲 Pick for us</button>
+        </div>
+        <button class="toggle" id="watchedToggle">Show watched</button>
+        <div class="grid" id="grid"></div>
+        <div class="mempty hidden" id="mempty">No matches yet.<br>Keep swiping. When you both say yes to the same film, it shows up here.</div>
+      </div>
+    </div>
+
+    <footer>Film data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+    <nav>
+      <button class="active" id="tabSwipe"><span class="i">🎬</span>Swipe</button>
+      <button id="tabMatches"><span class="i">💞</span>Matches<span class="badge hidden" id="badge">0</span></button>
+    </nav>
+  </section>
+</div>
+
+<script>
+(() => {
+  const IMG = "https://image.tmdb.org/t/p/w500";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  // ---------- storage (safe) ----------
+  const ls = {
+    get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} }
+  };
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-zA-Z0-9-]/g,"");
+
+  let user = ls.get("mm_user") || { id: uid(), name: "" };
+  let room = ls.get("mm_room");
+  let genre = ls.get("mm_genre") || "";
+
+  // ---------- state ----------
+  let deck = [], page = 0, totalPages = 1, loading = false, exhausted = false;
+  let seen = new Set();
+  let state = { members: [], matches: [], watched: [] };
+  let knownMatches = null;           // Set of ids, null until first load
+  let showWatched = false;
+  let lastSeenMatchCount = ls.get("mm_seen_matches") || 0;
+  let currentTab = "swipe";
+  let pollTimer = null;
+
+  // ---------- api ----------
+  async function api(path, { method = "GET", body } = {}) {
+    const r = await fetch(path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(d.error || "Request failed"); e.data = d; e.status = r.status; throw e; }
+    return d;
+  }
+
+  function toast(msg, ms = 2600) {
+    const t = document.createElement("div");
+    t.className = "toast"; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), ms);
+  }
+
+  // ---------- welcome ----------
+  function showWelcome() {
+    $("welcome").classList.remove("hidden");
+    $("main").classList.add("hidden");
+    $("nameInput").value = user.name || "";
+    const params = new URLSearchParams(location.search);
+    if (params.get("room")) $("codeInput").value = params.get("room").toUpperCase();
+  }
+
+  function needName() {
+    const n = $("nameInput").value.trim();
+    if (!n) { $("welcomeErr").textContent = "Pop your name in first."; $("nameInput").focus(); return null; }
+    user.name = n; ls.set("mm_user", user); return n;
+  }
+
+  $("createBtn").onclick = async () => {
+    if (!needName()) return;
+    $("createBtn").disabled = true; $("welcomeErr").textContent = "";
+    try {
+      const d = await api("/api/rooms", { method: "POST", body: { userId: user.id, name: user.name } });
+      enterRoom(d.code);
+    } catch (e) { $("welcomeErr").textContent = e.message; }
+    $("createBtn").disabled = false;
+  };
+
+  $("joinBtn").onclick = async () => {
+    if (!needName()) return;
+    const code = $("codeInput").value.trim().toUpperCase();
+    if (!code) { $("welcomeErr").textContent = "Enter the room code."; return; }
+    $("joinBtn").disabled = true; $("welcomeErr").textContent = "";
+    try {
+      await api(`/api/rooms/${encodeURIComponent(code)}/join`, { method: "POST", body: { userId: user.id, name: user.name } });
+      enterRoom(code);
+    } catch (e) { $("welcomeErr").textContent = e.message; }
+    $("joinBtn").disabled = false;
+  };
+  $("codeInput").addEventListener("keydown", e => { if (e.key === "Enter") $("joinBtn").click(); });
+
+  // ---------- main ----------
+  async function enterRoom(code) {
+    room = code; ls.set("mm_room", room);
+    history.replaceState(null, "", location.pathname);
+    $("welcome").classList.add("hidden");
+    $("main").classList.remove("hidden");
+    $("roomCode").textContent = room; $("bannerCode").textContent = room;
+    knownMatches = null;
+    renderDeckLoading();
+    try {
+      await refreshRoom();
+      if (!state.joined) { // e.g. someone cleared storage; try rejoining
+        await api(`/api/rooms/${room}/join`, { method: "POST", body: { userId: user.id, name: user.name } });
+        await refreshRoom();
+      }
+    } catch (e) {
+      if (e.status === 404 || e.status === 409) { toast(e.message); leave(); return; }
+    }
+    seen = new Set(state.seen || []);
+    await loadGenres();
+    resetDeck();
+    startPolling();
+  }
+
+  async function refreshRoom() {
+    const d = await api(`/api/rooms/${room}?userId=${encodeURIComponent(user.id)}`);
+    state = d;
+    const ids = new Set(d.matches.map(m => m.id));
+    if (knownMatches) {
+      const fresh = d.matches.filter(m => !knownMatches.has(m.id));
+      if (fresh.length) showMatch(fresh[0]);
+    }
+    knownMatches = ids;
+    renderRoomBits();
+    if (currentTab === "matches") renderMatches();
+    return d;
+  }
+
+  function renderRoomBits() {
+    const partner = state.members.find(m => m.id !== user.id);
+    $("partnerDot").classList.toggle("on", !!partner);
+    $("partnerLabel").textContent = partner ? `with ${partner.name}` : "Room";
+    $("waitBanner").classList.toggle("hidden", !!partner);
+    const n = state.matches.length;
+    const unseen = currentTab === "matches" ? 0 : Math.max(0, n - lastSeenMatchCount);
+    $("badge").textContent = unseen;
+    $("badge").classList.toggle("hidden", unseen === 0);
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => { if (!document.hidden && room) refreshRoom().catch(() => {}); }, 6000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && room) refreshRoom().catch(() => {}); });
+
+  // ---------- genres ----------
+  async function loadGenres() {
+    const box = $("genres");
+    let genres = ls.get("mm_genres_cache");
+    if (!genres) {
+      try { genres = (await api("/api/genres")).genres; ls.set("mm_genres_cache", genres); }
+      catch (e) { genres = []; if (e.data?.code === "NO_KEY") showSetupError(); }
+    }
+    const all = [{ id: "", name: "All" }, ...genres];
+    box.innerHTML = all.map(g => `<button class="chip ${String(g.id) === String(genre) ? "active" : ""}" data-id="${esc(g.id)}">${esc(g.name)}</button>`).join("");
+    box.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+      genre = c.dataset.id; ls.set("mm_genre", genre);
+      box.querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === c));
+      resetDeck();
+    });
+    const active = box.querySelector(".chip.active");
+    if (active) active.scrollIntoView({ inline: "center", block: "nearest" });
+  }
+
+  function showSetupError() {
+    $("deck").innerHTML = `<div class="empty"><div class="big">🔑</div><b>Almost there</b>Add your TMDB key as an environment variable called <code>TMDB_API_KEY</code> in Netlify, then redeploy.</div>`;
+  }
+
+  // ---------- deck ----------
+  function resetDeck() {
+    deck = []; page = 0; totalPages = 1; exhausted = false;
+    renderDeckLoading();
+    fillDeck();
+  }
+
+  async function fillDeck() {
+    if (loading || exhausted) return;
+    loading = true;
+    const want = genre;
+    try {
+      let tries = 0;
+      while (deck.length < 6 && !exhausted && tries < 8) {
+        tries++;
+        page++;
+        if (page > totalPages) { exhausted = true; break; }
+        const d = await api(`/api/movies?genre=${encodeURIComponent(genre)}&page=${page}`);
+        if (want !== genre) { loading = false; return; } // genre changed mid-load
+        totalPages = d.total_pages || 1;
+        const have = new Set(deck.map(m => m.id));
+        for (const m of d.results) if (!seen.has(m.id) && !have.has(m.id)) deck.push(m);
+      }
+    } catch (e) {
+      loading = false;
+      if (e.data?.code === "NO_KEY") return showSetupError();
+      $("deck").innerHTML = `<div class="empty"><div class="big">📡</div>Couldn't load films.<br><button class="btn secondary" style="width:auto;padding:10px 18px" id="retry">Try again</button></div>`;
+      $("retry").onclick = () => { page = Math.max(0, page - 1); fillDeck(); };
+      return;
+    }
+    loading = false;
+    renderDeck();
+    deck.slice(0, 4).forEach(m => { const i = new Image(); i.src = IMG + m.poster; }); // preload
+  }
+
+  function renderDeckLoading() {
+    $("deck").innerHTML = `<div class="empty"><div class="spinner"></div></div>`;
+  }
+
+  function renderDeck() {
+    const el = $("deck");
+    if (!deck.length) {
+      if (loading) return renderDeckLoading();
+      el.innerHTML = exhausted
+        ? `<div class="empty"><div class="big">🏁</div><b>You've seen them all</b>That's every film in this category. Try another one.</div>`
+        : `<div class="empty"><div class="spinner"></div></div>`;
+      if (!exhausted) fillDeck();
+      return;
+    }
+    el.innerHTML = "";
+    deck.slice(0, 2).reverse().forEach((m, idx, arr) => {
+      const top = idx === arr.length - 1;
+      const c = document.createElement("div");
+      c.className = "card" + (top ? "" : " behind");
+      c.innerHTML = `
+        <img src="${IMG + esc(m.poster)}" alt="">
+        <div class="stamp yes">Yes</div><div class="stamp no">Nope</div>
+        <div class="shade">
+          <div class="title">${esc(m.title)}</div>
+          <div class="meta">${m.year ? `<span>${esc(m.year)}</span>` : ""}${m.rating ? `<span class="star">★ ${esc(m.rating)}</span>` : ""}</div>
+          <div class="overview">${esc(m.overview || "No description available.")}</div>
+          <div class="hint">Tap for the plot</div>
+        </div>`;
+      el.appendChild(c);
+      if (top) attachDrag(c, m);
+    });
+    if (deck.length < 5) fillDeck();
+  }
+
+  let animating = false;
+  function attachDrag(card, movie) {
+    let sx = 0, sy = 0, dx = 0, dy = 0, down = false, moved = false;
+    const yes = card.querySelector(".stamp.yes"), no = card.querySelector(".stamp.no");
+    card.addEventListener("pointerdown", e => {
+      if (animating) return;
+      if (e.target.closest(".overview") && card.classList.contains("open")) return; // allow scrolling plot
+      down = true; moved = false; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+      card.setPointerCapture(e.pointerId); card.style.transition = "none";
+    });
+    card.addEventListener("pointermove", e => {
+      if (!down) return;
+      dx = e.clientX - sx; dy = e.clientY - sy;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      card.style.transform = `translate(${dx}px, ${dy * 0.4}px) rotate(${dx / 14}deg)`;
+      yes.style.opacity = Math.max(0, Math.min(1, dx / 90));
+      no.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+    });
+    const end = () => {
+      if (!down) return; down = false;
+      if (!moved) { card.classList.toggle("open"); card.querySelector(".hint").textContent = card.classList.contains("open") ? "Tap to hide" : "Tap for the plot"; return; }
+      if (Math.abs(dx) > 100) decide(dx > 0, card, movie);
+      else {
+        card.style.transition = "transform .3s cubic-bezier(.2,1.4,.4,1)";
+        card.style.transform = ""; yes.style.opacity = 0; no.style.opacity = 0;
+      }
+    };
+    card.addEventListener("pointerup", end);
+    card.addEventListener("pointercancel", end);
+  }
+
+  function decide(like, card, movie) {
+    if (animating) return;
+    card = card || $("deck").querySelector(".card:not(.behind)");
+    movie = movie || deck[0];
+    if (!card || !movie) return;
+    animating = true;
+    const stamp = card.querySelector(like ? ".stamp.yes" : ".stamp.no");
+    if (stamp) stamp.style.opacity = 1;
+    card.style.transition = "transform .35s ease-out, opacity .35s";
+    card.style.transform = `translate(${like ? "" : "-"}140vw, 40px) rotate(${like ? 25 : -25}deg)`;
+    card.style.opacity = "0.6";
+    seen.add(movie.id);
+    deck = deck.filter(m => m.id !== movie.id);
+    sendSwipe(movie, like);
+    setTimeout(() => { animating = false; renderDeck(); }, 300);
+  }
+
+  let queue = Promise.resolve();
+  function sendSwipe(movie, like) {
+    queue = queue
+      .then(() => api(`/api/rooms/${room}/swipe`, { method: "POST", body: { userId: user.id, movie, like } }))
+      .then(r => {
+        if (r.match) {
+          if (knownMatches) knownMatches.add(r.match.id);
+          showMatch(r.match);
+          refreshRoom().catch(() => {});
+        }
+      })
+      .catch(() => toast("Couldn't save that swipe. Check your connection."));
+  }
+
+  $("likeBtn").onclick = () => decide(true);
+  $("nopeBtn").onclick = () => decide(false);
+  document.addEventListener("keydown", e => {
+    if ($("main").classList.contains("hidden") || currentTab !== "swipe" || document.querySelector(".overlay")) return;
+    if (e.key === "ArrowRight") decide(true);
+    if (e.key === "ArrowLeft") decide(false);
+  });
+
+  // ---------- match overlay ----------
+  function showMatch(m, opts = {}) {
+    if (document.querySelector(".overlay")) return;
+    const o = document.createElement("div");
+    o.className = "overlay";
+    o.innerHTML = `
+      <h1>${opts.title || "It's a match!"}</h1>
+      <p>${opts.sub || "You both want to watch this one"}</p>
+      <img src="${IMG + esc(m.poster)}" alt="">
+      <div class="ot">${esc(m.title)} ${m.year ? `<span style="color:var(--muted);font-weight:600">(${esc(m.year)})</span>` : ""}</div>
+      <button class="btn">${opts.btn || "Keep swiping"}</button>`;
+    o.querySelector(".btn").onclick = () => o.remove();
+    o.addEventListener("click", e => { if (e.target === o) o.remove(); });
+    document.body.appendChild(o);
+    if (navigator.vibrate) try { navigator.vibrate([60, 40, 60]); } catch {}
+    renderRoomBits();
+  }
+
+  // ---------- matches ----------
+  function renderMatches() {
+    const watched = new Set(state.watched || []);
+    const list = state.matches.filter(m => showWatched || !watched.has(m.id));
+    $("watchedToggle").textContent = showWatched ? "Hide watched" : `Show watched (${state.matches.filter(m => watched.has(m.id)).length})`;
+    $("mempty").classList.toggle("hidden", list.length > 0);
+    $("grid").innerHTML = list.map(m => `
+      <div class="mcard ${watched.has(m.id) ? "watched" : ""}">
+        <img src="${IMG + esc(m.poster)}" alt="" loading="lazy">
+        <div class="mt">${esc(m.title)}</div>
+        <div class="my">${esc(m.year)}${m.rating ? ` · ★ ${esc(m.rating)}` : ""}</div>
+        <div class="mb">
+          <button data-w="${m.id}">${watched.has(m.id) ? "Unwatch" : "Watched"}</button>
+          <a href="https://www.themoviedb.org/movie/${encodeURIComponent(m.id)}" target="_blank" rel="noopener">Info</a>
+        </div>
+      </div>`).join("");
+    $("grid").querySelectorAll("[data-w]").forEach(b => b.onclick = async () => {
+      const id = Number(b.dataset.w);
+      const now = !watched.has(id);
+      try {
+        const d = await api(`/api/rooms/${room}/watched`, { method: "POST", body: { movieId: id, watched: now } });
+        state.watched = d.watched; renderMatches();
+      } catch { toast("Couldn't update. Try again."); }
+    });
+  }
+
+  $("watchedToggle").onclick = () => { showWatched = !showWatched; renderMatches(); };
+  $("pickBtn").onclick = () => {
+    const watched = new Set(state.watched || []);
+    const pool = state.matches.filter(m => !watched.has(m.id));
+    if (!pool.length) return toast(state.matches.length ? "You've watched every match. Go swipe some more!" : "No matches yet. Get swiping!");
+    const m = pool[Math.floor(Math.random() * pool.length)];
+    showMatch(m, { title: "Tonight's pick", sub: "The dice have spoken 🎲", btn: "Let's watch it" });
+  };
+
+  // ---------- tabs ----------
+  function setTab(t) {
+    currentTab = t;
+    $("tabSwipe").classList.toggle("active", t === "swipe");
+    $("tabMatches").classList.toggle("active", t === "matches");
+    $("swipeView").classList.toggle("hidden", t !== "swipe");
+    $("matchView").classList.toggle("hidden", t !== "matches");
+    if (t === "matches") {
+      lastSeenMatchCount = state.matches.length; ls.set("mm_seen_matches", lastSeenMatchCount);
+      renderMatches();
+    }
+    renderRoomBits();
+  }
+  $("tabSwipe").onclick = () => setTab("swipe");
+  $("tabMatches").onclick = () => setTab("matches");
+
+  // ---------- menu / share / leave ----------
+  $("roomPill").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
+  document.addEventListener("click", () => $("menu").classList.add("hidden"));
+
+  async function share() {
+    const url = `${location.origin}${location.pathname}?room=${room}`;
+    const text = `Join me on Movie Match! Room code: ${room}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Movie Match", text, url });
+      else { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Link copied"); }
+    } catch {}
+  }
+  $("shareBtn").onclick = share;
+  $("bannerShare").onclick = share;
+
+  function leave() {
+    clearInterval(pollTimer);
+    room = null; ls.del("mm_room"); ls.del("mm_seen_matches"); lastSeenMatchCount = 0;
+    setTab("swipe");
+    showWelcome();
+  }
+  $("leaveBtn").onclick = () => { if (confirm("Leave this room? Your matches stay saved in the room if you rejoin with the same code on this device.")) leave(); };
+
+  // ---------- boot ----------
+  const qRoom = new URLSearchParams(location.search).get("room");
+  if (room && (!qRoom || qRoom.toUpperCase() === room) && user.name) enterRoom(room);
+  else showWelcome();
+})();
+</script>
+</body>
+</html>
